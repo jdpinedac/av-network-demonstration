@@ -52,7 +52,7 @@ show_menu() {
 
 apply_impairment() {
     docker exec video-source tc qdisc del dev eth0 root 2>/dev/null
-    docker exec video-source tc qdisc add dev eth0 root netem $1
+    docker exec video-source tc qdisc add dev eth0 root netem "$@"
 }
 
 run_loop() {
@@ -65,31 +65,31 @@ run_loop() {
 
         case $choice in
             1)
-                apply_impairment "loss 10%"
+                apply_impairment loss 10%
                 echo -e "\n  ${GREEN}✅ Packet Loss 10% aplicado${NC}"
                 ;;
             2)
-                apply_impairment "loss 30%"
+                apply_impairment loss 30%
                 echo -e "\n  ${YELLOW}✅ Packet Loss 30% aplicado${NC}"
                 ;;
             3)
-                apply_impairment "loss 50%"
+                apply_impairment loss 50%
                 echo -e "\n  ${RED}✅ Packet Loss 50% aplicado${NC}"
                 ;;
             4)
-                apply_impairment "delay 100ms 50ms distribution normal"
+                apply_impairment delay 100ms 50ms distribution normal
                 echo -e "\n  ${GREEN}✅ Jitter 100ms ± 50ms aplicado${NC}"
                 ;;
             5)
-                apply_impairment "delay 200ms 100ms distribution normal"
+                apply_impairment delay 200ms 100ms distribution normal
                 echo -e "\n  ${YELLOW}✅ Jitter 200ms ± 100ms aplicado${NC}"
                 ;;
             6)
-                apply_impairment "delay 500ms 300ms distribution normal"
+                apply_impairment delay 500ms 300ms distribution normal
                 echo -e "\n  ${RED}✅ Jitter 500ms ± 300ms aplicado${NC}"
                 ;;
             7)
-                apply_impairment "loss 30% delay 200ms 100ms distribution normal"
+                apply_impairment loss 30% delay 200ms 100ms distribution normal
                 echo -e "\n  ${RED}💥 Loss 30% + Jitter 200ms ± 100ms aplicado${NC}"
                 ;;
             0)
