@@ -27,19 +27,19 @@ Durante la demostración interactiva, se utilizan scripts de Bash que inyectan p
 ```mermaid
 graph LR
     subgraph Docker Network - av-net
-        VS["video-source\n(FFmpeg + libx264)\ncap: NET_ADMIN"]
-        MTX["mediamtx\n(bluenviron/mediamtx)"]
+        VS["video-source<br/>(FFmpeg + libx264)<br/>cap: NET_ADMIN"]
+        MTX["mediamtx<br/>(bluenviron/mediamtx)"]
         VS -- "RTSP/UDP :8554" --> MTX
         VS -- "SRT :8890" --> MTX
     end
 
     subgraph Host
-        TC["tc netem\n(inject_loss / inject_jitter)"]
+        TC["tc netem<br/>(inject_loss / inject_jitter)"]
         TC -. "Impairments en egress" .-> VS
     end
 
-    MTX -- "WebRTC :8889\n/udp_stream" --> B1["🖥️ Browser\nUDP Stream"]
-    MTX -- "WebRTC :8889\n/srt_stream" --> B2["🖥️ Browser\nSRT Stream"]
+    MTX -- "WebRTC :8889<br/>/udp_stream" --> B1["Browser<br/>UDP Stream"]
+    MTX -- "WebRTC :8889<br/>/srt_stream" --> B2["Browser<br/>SRT Stream"]
 
     style VS fill:#e74c3c,stroke:#c0392b,color:#fff
     style MTX fill:#3498db,stroke:#2980b9,color:#fff
