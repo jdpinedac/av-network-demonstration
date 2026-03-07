@@ -5,6 +5,10 @@ services:
     container_name: video-source
     cap_add:
       - NET_ADMIN
+    environment:
+      - TZ=America/Bogota
+    volumes:
+      - ./media:/media
     depends_on:
       - mediamtx
     command: ["/app/scripts/run_video.sh"]

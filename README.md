@@ -11,12 +11,12 @@
 
 Este proyecto fue diseñado para la demostración en vivo de la conferencia **"Hackeando la Señal: La Verdad Oculta de la Infraestructura de Video sobre IP"** presentada en **BICSI CALA 2026**.
 
-Utiliza contenedores Docker para generar una señal de video de prueba (un patrón de test SMPTE con reloj de alta precisión) y transmitirla simultáneamente a través de dos protocolos:
+Utiliza contenedores Docker para transmitir video simultáneamente a través de dos protocolos:
 
 1. **UDP puro** (vía RTSP) — Sin corrección de errores
 2. **SRT** (Secure Reliable Transport) — Con retransmisión inteligente (ARQ)
 
-Ambas señales son recibidas y presentadas con **latencia casi nula (sub-segundo)** directamente en el navegador web usando tecnología **WebRTC** mediante el servidor [MediaMTX](https://github.com/bluenviron/mediamtx).
+El sistema soporta tanto un **patrón de test generado automáticamente** como un **video personalizado** proporcionado por el usuario. Ambas señales incluyen un overlay de reloj en tiempo real (hora local) y son presentadas directamente en el navegador web usando tecnología **WebRTC** mediante el servidor [MediaMTX](https://github.com/bluenviron/mediamtx).
 
 Durante la demostración interactiva, se utilizan scripts de Bash que inyectan problemas típicos de red (pérdida de paquetes y jitter) usando la herramienta `tc` de Linux para ilustrar visualmente por qué los protocolos resilientes como SRT son el nuevo estándar en la industria AV.
 
@@ -50,7 +50,7 @@ graph LR
 
 ### Componentes
 
-- **`video-source`**: Contenedor basado en Ubuntu 22.04 con FFmpeg. Genera video virtual codificado en H.264 (`libx264`, preset `ultrafast`, tune `zerolatency`) y lo transmite simultáneamente vía RTSP/UDP y SRT. Tiene capacidad `NET_ADMIN` para permitir la inyección de impairments de red con `tc netem`.
+- **`video-source`**: Contenedor basado en Ubuntu 22.04 con FFmpeg. Transmite video codificado en H.264 (`libx264`, preset `ultrafast`, tune `zerolatency`) simultáneamente vía RTSP/UDP y SRT. Soporta video personalizado desde la carpeta `media/` o genera un patrón de test automáticamente. Incluye overlay de reloj con hora local y tiene capacidad `NET_ADMIN` para la inyección de impairments de red con `tc netem`.
 - **`mediamtx`**: Servidor de medios open source ([bluenviron/mediamtx](https://github.com/bluenviron/mediamtx)) que recibe ambos streams y los re-expone como WebRTC para visualización en el navegador con latencia mínima.
 
 ---
@@ -70,7 +70,19 @@ cd av-network-demonstration
 docker compose up -d --build
 ```
 
-### 2. Visualizar los Streams (en vivo)
+### 2. (Opcional) Usar un Video Personalizado
+
+Por defecto, se genera un patrón de test (barras SMPTE). Para usar tu propio video:
+
+```bash
+cp /ruta/a/tu/video.mp4 media/
+docker compose down && docker compose up -d --build
+```
+
+> [!TIP]
+> El script detecta automáticamente el primer archivo de video (`.mp4`, `.mkv`, `.avi`, `.mov`, `.ts`) en la carpeta `media/`. El video se reproduce en loop infinito y se escala a 1280x720 automáticamente.
+
+### 3. Visualizar los Streams (en vivo)
 
 Abre dos pestañas en tu navegador web:
 
@@ -79,37 +91,50 @@ Abre dos pestañas en tu navegador web:
 | **UDP** | [http://localhost:8889/udp_stream](http://localhost:8889/udp_stream) | RTSP sobre UDP |
 | **SRT** | [http://localhost:8889/srt_stream](http://localhost:8889/srt_stream) | SRT (Secure Reliable Transport) |
 
-Verás el mismo patrón de test con un reloj de tiempo real corriendo en ambas ventanas simultáneamente.
+Ambas ventanas mostrarán el mismo video con un **reloj de hora local** en la esquina superior izquierda.
 
-### 3. Ejecutar los Ataques a la Red (En vivo)
+> [!NOTE]
+> **¿Por qué el stream SRT tiene ~1 segundo más de latencia que el UDP?** Esto es comportamiento esperado. SRT agrega un buffer de latencia para poder retransmitir paquetes perdidos (ARQ). UDP envía los paquetes sin esperar confirmación, lo que resulta en menor latencia pero sin protección contra pérdidas. Este trade-off (latencia vs. fiabilidad) es precisamente lo que la demostración busca ilustrar.
 
-Abre una terminal interactiva al lado de las ventanas del navegador para lanzar los scripts y que el público vea la magia:
+### 4. Ejecutar los Ataques a la Red (En vivo)
 
-#### 🌧️ Inyectar Pérdida de Paquetes (30%)
-
-```bash
-./scripts/inject_loss.sh
-```
-
-> **Observación:** El stream **UDP** se llenará de artefactos visuales (bloques verdes, cuadros corruptos y congelamientos). El stream **SRT** se mantendrá estable gracias a su mecanismo de retransmisión inteligente (ARQ).
-
-#### ⏱️ Inyectar Jitter (200ms ± 100ms)
+Ejecuta el panel de control interactivo:
 
 ```bash
-./scripts/inject_jitter.sh
+./scripts/demo-control.sh
 ```
 
-> **Observación:** El stream **UDP** experimentará "stuttering" (saltos temporales), descarte de frames, o desconexiones. El stream **SRT** absorberá la variación sin afectar la fluidez del video.
+El menú te permite seleccionar el tipo e intensidad del impairment con un solo número:
 
-#### 🧹 Restaurar la Red
+| Tecla | Acción | Intensidad |
+|-------|--------|------------|
+| `1` | Packet Loss | 10% (leve) |
+| `2` | Packet Loss | 30% (moderado) |
+| `3` | Packet Loss | 50% (severo) |
+| `4` | Jitter | 100ms ± 50ms (leve) |
+| `5` | Jitter | 200ms ± 100ms (moderado) |
+| `6` | Jitter | 500ms ± 300ms (severo) |
+| `7` | Loss + Jitter | 30% + 200ms ± 100ms |
+| `0` | Restaurar red | Limpia |
+| `q` | Salir | — |
+
+> [!TIP]
+> El panel muestra el estado actual de la red en tiempo real. Al salir con `q`, la red se restaura automáticamente.
+
+<details>
+<summary>🛠️ Uso avanzado: Scripts individuales</summary>
+
+También puedes usar los scripts directamente con parámetros personalizados:
 
 ```bash
-./scripts/clear_network.sh
+./scripts/inject_loss.sh [porcentaje]              # default: 30%
+./scripts/inject_jitter.sh [delay_ms] [jitter_ms]  # default: 200 100
+./scripts/clear_network.sh                         # restaurar
 ```
 
-> **Observación:** Ambos streams recuperarán instantáneamente la fluidez limpia.
+</details>
 
-### 4. Apagar la Demostración
+### 5. Apagar la Demostración
 
 ```bash
 docker compose down
@@ -128,10 +153,13 @@ av-network-demonstration/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # GitHub Actions CI
+├── media/                      # Video personalizado (opcional)
+│   └── .gitkeep
 └── scripts/
+    ├── demo-control.sh         # Panel de control interactivo
     ├── run_video.sh            # Script principal de FFmpeg
-    ├── inject_loss.sh          # Inyectar pérdida de paquetes (30%)
-    ├── inject_jitter.sh        # Inyectar jitter (200ms ± 100ms)
+    ├── inject_loss.sh          # Inyectar pérdida de paquetes (configurable)
+    ├── inject_jitter.sh        # Inyectar jitter (configurable)
     └── clear_network.sh        # Restaurar red limpia
 ```
 
