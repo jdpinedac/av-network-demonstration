@@ -1,0 +1,29 @@
+
+services:
+  video-source:
+    build: .
+    container_name: video-source
+    cap_add:
+      - NET_ADMIN
+    depends_on:
+      - mediamtx
+    command: ["/app/scripts/run_video.sh"]
+    networks:
+      - av-net
+    restart: always
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: mediamtx
+    ports:
+      - "8889:8889" # WebRTC (usado para la visualización en vivo de los streams)
+      - "8554:8554" # RTSP
+      - "8890:8890/udp" # SRT
+    environment:
+      - MTX_WEBRTCADDITIONALHOSTS=127.0.0.1
+    networks:
+      - av-net
+
+networks:
+  av-net:
+    driver: bridge
